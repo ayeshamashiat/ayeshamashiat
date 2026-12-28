@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Draws the README's section headers, the day-job card, the status report and the "currently open" list
+Draws the README's section headers, the research card, the day-job card, the status report and the "currently open" list
 as SVG cards, so they all share one look. Standard library only.
 
   python scripts/sections.py
@@ -12,10 +12,10 @@ SANS = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
 W = 880
 CARD, EDGE, AMBER, TEXT, MUTED = "#0f1216", "#232830", "#f0b44c", "#e4e2dd", "#6f7680"
 
-HEADERS = [
-    ("work", "Day job"),
+HEADERS = [  # in README order: the number on each header is its position here
+    ("research", "What I work on"),
     ("built", "Things I've built"),
-    ("rabbit-hole", "The current rabbit hole"),
+    ("work", "Day job"),
     ("toolbox", "My toolbox"),
     ("contributions", "My contributions"),
     ("status", "Status report"),
@@ -91,28 +91,69 @@ def status():
     return svg(W, 108 + h + 2, "".join(o) + body, "Status report: 17+ repositories, 3 hackathon finals, 1 top 100")
 
 
+RESEARCH = [  # (tag, accent, area, what it means in practice)
+    ("FOCUS", True, "Defensive AI safety",
+     "guards, monitors and security gates that hold when someone is actively trying to get past them"),
+    ("FOCUS", True, "LLM evaluations",
+     "test sets and red-team evals that measure what a model does, not what it claims to do"),
+    ("OPEN TO", False, "Adjacent research",
+     "agent security · hallucination and grounding · robustness · low-resource language safety"),
+]
+
+
+def research():
+    row_h, top = 62, 30
+    h = top + len(RESEARCH) * row_h + 6
+    o = [card(0, 0, W, h),
+         f'<text class="m" x="24" y="21" font-size="10" letter-spacing="1.6" fill="{MUTED}">RESEARCH.INTERESTS</text>']
+    for k, (tag, accent, area, what) in enumerate(RESEARCH):
+        y = top + k * row_h
+        if k:
+            o.append(f'<line x1="24" y1="{y}" x2="{W - 24}" y2="{y}" stroke="{EDGE}"/>')
+        c = AMBER if accent else MUTED
+        fill = f'fill="{AMBER}" fill-opacity=".14" stroke="{AMBER}" stroke-opacity=".6"' if accent else f'fill="none" stroke="{EDGE}"'
+        o.append(f'<rect x="24" y="{y + 14}" width="84" height="22" rx="11" {fill}/>')
+        o.append(f'<text class="m" x="66" y="{y + 29}" font-size="10.5" font-weight="700" fill="{c}" text-anchor="middle">{tag}</text>')
+        o.append(f'<text class="s" x="132" y="{y + 30}" font-size="18" font-weight="700" fill="{TEXT}">{html.escape(area)}</text>')
+        o.append(f'<text class="m" x="132" y="{y + 50}" font-size="11.5" fill="{MUTED}">{html.escape(what)}</text>')
+    label = "Research interests. " + " ".join(f"{a}: {w}." for _, _, a, w in RESEARCH)
+    return svg(W, h + 2, "".join(o), label)
+
+
 def current():
-    items = [("01", "Machine learning fundamentals", False),
-             ("02", "RAG / LLM rabbit holes", False),
+    items = [("01", "Evals for LLM agents: misuse, tool abuse, refusals", False),
+             ("02", "A stack of AI safety papers, one tab each", False),
              ("03", "One extremely fast-paced thriller", False)]
     body, h = rows(items, 0, 44, None)
-    return svg(W, h + 2, body, "Currently open: machine learning fundamentals, RAG / LLM rabbit holes, one extremely fast-paced thriller")
+    return svg(W, h + 2, body, "Currently open: evals for LLM agents (misuse, tool abuse, refusals), "
+               "a stack of AI safety papers, one extremely fast-paced thriller")
+
+
+WORK = [  # (label, what)
+    ("TEAM", "AI and Automation Team, ESD Division, under a Lead Software Engineer"),
+    ("BUILT", "Shipped features for a Change Request on Smart eCRM for Smart Cambodia"),
+    ("TESTED", "QA for Lenden, Prime Bank's mobile financial service: test cases, defects found"),
+]
 
 
 def work():
-    h = 132
+    h = 108 + 28 * len(WORK)
     o = [card(0, 0, W, h)]
     o.append(f'<text class="m" x="24" y="21" font-size="10" letter-spacing="1.6" fill="{MUTED}">EMPLOYMENT.LOG</text>')
     o.append(f'<rect x="24" y="38" width="84" height="22" rx="11" fill="{AMBER}" fill-opacity=".14" stroke="{AMBER}" stroke-opacity=".6"/>')
     o.append(f'<text class="m" x="66" y="53" font-size="10.5" font-weight="700" fill="{AMBER}" text-anchor="middle">NOW</text>')
     o.append(f'<text class="s" x="132" y="56" font-size="20" font-weight="700" fill="{TEXT}">Software Engineering Intern</text>')
     o.append(f'<text class="m" x="{W - 24}" y="54" font-size="12" fill="{AMBER}" text-anchor="end">Sep 2026 — present</text>')
-    o.append(f'<text class="m" x="132" y="80" font-size="12" fill="{MUTED}">RedDot Digital Limited · ESD Division · Dhaka</text>')
+    o.append(f'<text class="m" x="132" y="80" font-size="12" fill="{MUTED}">RedDot Digital Limited · Dhaka</text>')
     o.append(f'<line x1="24" y1="96" x2="{W - 24}" y2="96" stroke="{EDGE}"/>')
-    o.append(f'<text class="m" x="24" y="119" font-size="10.5" font-weight="700" letter-spacing="1.8" fill="{AMBER}">PROJECT</text>')
-    o.append(f'<text class="s" x="132" y="120" font-size="15" fill="{TEXT}">Smart ECRM for Smart Cambodia, under a Lead Software Engineer</text>')
-    return svg(W, h + 2, "".join(o), "Day job: Software Engineering Intern at RedDot Digital Limited, ESD Division, Dhaka, "
-               "since September 2026. Working on Smart ECRM for Smart Cambodia under a Lead Software Engineer.")
+    for i, (label, what) in enumerate(WORK):
+        y = 120 + 28 * i
+        o.append(f'<text class="m" x="24" y="{y - 1}" font-size="10.5" font-weight="700" letter-spacing="1.8" fill="{AMBER}">{label}</text>')
+        o.append(f'<text class="s" x="132" y="{y}" font-size="15" fill="{TEXT}">{html.escape(what)}</text>')
+    return svg(W, h + 2, "".join(o), "Day job: Software Engineering Intern at RedDot Digital Limited, Dhaka, since September 2026, "
+               "in the AI and Automation Team (ESD Division) under a Lead Software Engineer. Shipped features for a Change Request "
+               "on Smart eCRM for Smart Cambodia, and did QA for Lenden, Prime Bank's mobile financial service, writing test cases "
+               "to validate it and find defects.")
 
 
 TOOLBOX = [  # (label, chips, small line under the chips)
@@ -120,7 +161,10 @@ TOOLBOX = [  # (label, chips, small line under the chips)
      "python: backend · AI/ML · NLP   ·   javascript: backend · web   ·   sql: database work"),
     ("BACKEND", ["FastAPI", "Node.js", "Express"], "REST APIs · auth · JWT · RBAC · business logic"),
     ("DATABASES", ["PostgreSQL", "MongoDB", "MySQL"], "schema design · queries · relationships · migrations"),
-    ("AI / ML", ["NumPy", "scikit-learn", "spaCy", "Sentence Transformers"], "exploring: RAG · embeddings · LLMs"),
+    ("SAFETY/EVALS", ["LLM evals", "guardrails", "hallucination detection", "agent security"],
+     "test sets · false-accept rates · threat graphs · refuse / redirect / rescue"),
+    ("AI / ML", ["LoRA", "llama.cpp", "GGUF", "RAG", "spaCy", "Sentence Transformers"],
+     "fine-tuning · quantization · on-device inference · tool-calling agents"),
     ("INFRA", ["Docker", "AWS", "Nginx", "GitHub Actions"], None),
 ]
 
@@ -147,7 +191,8 @@ def toolbox():
     return svg(W, total + 2, "".join(o), "Toolbox. Languages: Python (backend, AI/ML, NLP), JavaScript (backend, web), SQL (database work). "
                "Backend: FastAPI, Node.js, Express; REST APIs, auth, JWT, RBAC, business logic. "
                "Databases: PostgreSQL, MongoDB, MySQL; schema design, queries, relationships, migrations. "
-               "AI/ML: NumPy, scikit-learn, spaCy, Sentence Transformers; exploring RAG, embeddings, LLMs. "
+               "Safety and evals: LLM evals, guardrails, hallucination detection, agent security. "
+               "AI/ML: LoRA, llama.cpp, GGUF, RAG, spaCy, Sentence Transformers; fine-tuning, quantization, on-device inference, tool-calling agents. "
                "Infra: Docker, AWS, Nginx, GitHub Actions.")
 
 
@@ -159,6 +204,8 @@ def main():
         f.write(status())
     with open("assets/toolbox.svg", "w", encoding="utf-8") as f:
         f.write(toolbox())
+    with open("assets/research.svg", "w", encoding="utf-8") as f:
+        f.write(research())
     with open("assets/open.svg", "w", encoding="utf-8") as f:
         f.write(current())
     with open("assets/work.svg", "w", encoding="utf-8") as f:

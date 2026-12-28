@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """
 Draws assets/desktop.svg: a deliberately messy desktop with six windows, one per folder.
-A few seconds after the page loads, everything minimizes into the dock (you showed up, so
-you get her attention), then comes back. After that a spotlight (and a cursor) visits each
-window in turn, forever.
+A pointer pokes at a few windows for a few seconds, then everything is hastily minimized into
+the dock (you showed up), the desktop sits there looking innocent, and it all comes back.
+Each cycle pokes at different windows. Loops forever.
 
   python scripts/desktop.py
 
-Edit the data blocks below (recipe, incidents, todos, books) and re-run.
+Edit the data blocks below (recipe, incidents, todos, books, evals) and re-run.
 Standard library only.
 """
 import html
@@ -65,14 +65,21 @@ LAYOUT = {
     "decisions": (642, 278, 214, 232, -1.8),
 }
 ORDER = ["coding", "reading", "cha", "ml", "nuclear", "decisions"]
-SPOT = {k: 0.8 + 4 * i for i, k in enumerate(ORDER)}  # seconds, one 4s turn each in a 24s loop
-CURSOR = [(322, 206), (590, 196), (824, 214), (262, 466), (598, 500), (822, 404)]
+CURSOR = {"coding": (322, 206), "reading": (590, 196), "cha": (824, 214), "ml": (262, 466),
+          "nuclear": (598, 500), "decisions": (822, 404)}
 
-T = 24                                 # the tour loop
-# the one-time "oh, you're here" minimize, in seconds after the page loads
-MINIMIZE, RESTORE = 4.5, 8.8           # windows start leaving / start coming back
-GONE = 1.0                             # how long a window takes to fly in or out
-ONCE = RESTORE + GONE + 0.6            # length of that one-time timeline
+# The loop: she pokes at a few windows for a few seconds, then you show up, so she hastily
+# minimizes everything, waits, and opens it all again. Each cycle pokes at different windows.
+CYCLES = [["coding", "reading", "ml"], ["cha", "nuclear", "decisions"], ["ml", "coding", "nuclear"]]
+LEAD = 0.4                             # first visit lands this long into a cycle
+VISIT = 1.25                           # time spent on each window, travel included
+TRAVEL = 0.35                          # pointer travel between windows
+HIDE = LEAD + VISIT * 3 + 0.05         # the hasty minimize starts here (about 4.2s in)
+GONE = 0.3                             # how long a window takes to fly into the dock: hastily
+BACK = HIDE + 1.9                      # windows start coming back
+RETURN = 0.55                          # and take this long to do it
+CYCLE = BACK + RETURN + 0.45           # one cycle
+T = CYCLE * len(CYCLES)                # the whole loop
 
 # the dock: one slot per window, plus the tab bar
 DOCK = ORDER + ["tabs"]
@@ -80,14 +87,27 @@ DOCK_X, DOCK_Y = 339, 598              # first slot's left edge, the dock's top
 DOCK_COLOR = {"coding": AMBER, "reading": TEAL, "cha": AMBER, "ml": TEAL, "nuclear": "#e06c5f",
               "decisions": AMBER, "tabs": MUTED}
 BOUNDS = {k: (x, y, w, h) for k, (x, y, w, h, _) in LAYOUT.items()} | {"tabs": (24, 536, 596, 44)}
+T_TABS = 24                            # the tab bar flickers on its own clock
 
 
-def pct(sec, total=T):
-    return f"{100 * sec / total:.2f}%"
+def visits():
+    """(window, arrives, leaves) for every visit in the loop, in seconds."""
+    out = []
+    for c, keys in enumerate(CYCLES):
+        for j, k in enumerate(keys):
+            a = c * CYCLE + LEAD + VISIT * j
+            out.append((k, a, a + VISIT - TRAVEL))
+    return out
 
 
-def once(sec):
-    return pct(sec, ONCE)
+def frames(name, stops):
+    """@keyframes from (seconds, css) pairs on the main loop."""
+    body = " ".join(f"{pct(t)} {{ {css} }}" for t, css in stops)
+    return f"  @keyframes {name} {{ {body} }}"
+
+
+def pct(sec, total=None):
+    return f"{100 * max(0, min(sec, total or T)) / (total or T):.2f}%"
 
 
 def esc(s):
@@ -101,15 +121,14 @@ def window(key, title, body, extra=""):
     return (
         f'<g class="mz mz-{key}"><g transform="translate({x} {y}) rotate({rot} {w / 2} {h / 2})">'
         f'<g class="in" style="animation-delay:{0.15 * ORDER.index(key):.2f}s">'
-        f'<g class="w" style="animation-delay:{SPOT[key]}s">'
+        f'<g class="w w-{key}">'
         f'<rect width="{w}" height="{h}" rx="10" fill="{CARD}" filter="url(#sh)"/>'
         f'<path d="{bar}" fill="{DESK}"/><line x1="0" y1="28.5" x2="{w}" y2="28.5" stroke="#1e2229"/>'
         f'<circle cx="15" cy="14" r="3.5" fill="#2a2f36"/><circle cx="28" cy="14" r="3.5" fill="#2a2f36"/>'
         f'<circle cx="41" cy="14" r="3.5" fill="#2a2f36"/>'
         f'<text x="{w / 2}" y="18" font-size="10.5" fill="{MUTED}" text-anchor="middle">{esc(title)}</text>'
         f'{body}'
-        f'<rect class="frame" width="{w}" height="{h}" rx="10" fill="none" stroke="{EDGE}" '
-        f'style="animation-delay:{SPOT[key]}s"/>'
+        f'<rect class="frame frame-{key}" width="{w}" height="{h}" rx="10" fill="none" stroke="{EDGE}"/>'
         f'</g></g></g></g>{extra}'
     )
 
@@ -236,25 +255,38 @@ def cha():
     o.append(mug)
     return (f'<g class="mz mz-cha"><g transform="translate({x} {y}) rotate({rot} {w / 2} {h / 2})">'
             f'<g class="in" style="animation-delay:{0.15 * ORDER.index("cha"):.2f}s">'
-            f'<g class="w" style="animation-delay:{SPOT["cha"]}s">{"".join(o)}'
-            f'<rect class="frame" width="{w}" height="{h}" rx="4" fill="none" stroke="{PAPER}" stroke-opacity="0" '
-            f'style="animation-delay:{SPOT["cha"]}s"/></g></g></g></g>')
+            f'<g class="w w-cha">{"".join(o)}'
+            f'<rect class="frame frame-cha" width="{w}" height="{h}" rx="4" fill="none" stroke="{PAPER}" stroke-opacity="0"/>'
+            f'</g></g></g></g>')
+
+
+EVALS = [  # (section, [(metric, fraction of the bar, shown value, good?)])
+    ("petnihunter · 2,367 test items", [("F-score", .919, "91.9", True), ("false accepts", .001, "0.1%", True)]),
+    ("bouncer · hidden malware", [("threat graph", .92, "92%", True), ("blocklist", 0, "0%", False)]),
+]
 
 
 def ml():
-    curve = "M26 104 C 70 108, 92 150, 140 156 S 220 162, 274 162"
-    o = [f'<text x="14" y="52" font-size="12" fill="{TEXT}"><tspan fill="{AMBER}">model</tspan>.fit(X, y)</text>',
-         f'<text x="14" y="70" font-size="10.5" fill="{MUTED}">'
-         f'# ok but what is that line actually doing.</text>',
-         f'<rect x="14.5" y="82.5" width="271" height="92" rx="6" fill="{DESK}" stroke="#1e2229"/>',
-         f'<line x1="26" y1="162" x2="274" y2="162" stroke="#1e2229"/>',
-         f'<text x="22" y="95" font-size="8.5" fill="{DIM}">loss</text>',
-         f'<path d="{curve}" fill="none" stroke="{AMBER}" stroke-width="1.6" stroke-linecap="round"/>',
-         f'<g><circle class="ball" r="4" fill="{TEXT}" style="offset-path:path(\'{curve}\')"/></g>',
-         f'<text x="14" y="194" font-size="9.5" fill="{MUTED}">gradient descent: rolling downhill, carefully.</text>',
-         f'<text x="14" y="212" font-size="11" fill="{TEAL}">w ← w − η·∇L</text>',
-         f'<text x="14" y="226" font-size="9" fill="{DIM}">next: RAG · LangChain · LangGraph · agents</text>']
-    return window("ml", "rabbit_hole.ipynb", "".join(o))
+    """An eval notebook with real numbers from the projects."""
+    o = [f'<text x="14" y="50" font-size="11.5" fill="{TEXT}"><tspan fill="{AMBER}">report</tspan> = evaluate(guard, test_set)</text>',
+         f'<text x="14" y="66" font-size="10" fill="{MUTED}"># does it hold up when someone tries?</text>',
+         f'<rect x="14.5" y="76.5" width="271" height="118" rx="6" fill="{DESK}" stroke="#1e2229"/>']
+    y = 93
+    for i, (section, metrics) in enumerate(EVALS):
+        if i:
+            o.append(f'<line x1="24" y1="{y - 12.5}" x2="276" y2="{y - 12.5}" stroke="#1e2229"/>')
+        o.append(f'<text x="24" y="{y}" font-size="8.5" fill="{MUTED}">{esc(section)}</text>')
+        for name, frac, shown, good in metrics:
+            y += 16
+            c = TEAL if good else "#e06c5f"
+            o.append(f'<text x="24" y="{y}" font-size="9.5" fill="{TEXT}">{esc(name)}</text>')
+            o.append(f'<rect x="112" y="{y - 6.5}" width="124" height="6" rx="3" fill="#1e2229"/>')
+            o.append(f'<rect class="bar" x="112" y="{y - 6.5}" width="{max(2, 124 * frac):.1f}" height="6" rx="3" fill="{c}"/>')
+            o.append(f'<text x="276" y="{y}" font-size="9.5" font-weight="700" fill="{c}" text-anchor="end">{shown}</text>')
+        y += 28
+    o.append(f'<text x="14" y="212" font-size="9.5" fill="{MUTED}">a guard you haven\'t measured is a guess.</text>')
+    o.append(f'<text x="14" y="226" font-size="9" fill="{DIM}">next: red-team evals · monitors · agent misuse</text>')
+    return window("ml", "evals.ipynb", "".join(o))
 
 
 def nuclear():
@@ -320,31 +352,69 @@ def dock():
 
 
 def away_css():
-    """Minimize into the dock, hold, come back. Once. Each window flies to its own dock slot."""
+    """Every cycle: hastily minimize into the dock, hold, come back. Each window flies to its own slot."""
     out = []
     for i, k in enumerate(DOCK):
         x, y, w, h = BOUNDS[k]
         dx = DOCK_X + 30 * i + 11 - (x + w / 2)
         dy = DOCK_Y + 21 - (y + h)
-        go, back = MINIMIZE + 0.08 * i, RESTORE + 0.08 * i
-        away = f"transform: translate({dx:.1f}px, {dy:.1f}px) scale(.03); opacity: 0;"
-        out.append(f"  .mz-{k} {{ animation: mz-{k} {ONCE}s ease-in-out both; }}\n"
-                   f"  @keyframes mz-{k} {{ 0%, {once(go)} {{ transform: none; opacity: 1; }} "
-                   f"{once(go + GONE)}, {once(back)} {{ {away} }} {once(back + GONE)}, 100% {{ transform: none; opacity: 1; }} }}")
+        here, away = "transform: none; opacity: 1;", f"transform: translate({dx:.1f}px, {dy:.1f}px) scale(.03); opacity: 0;"
+        stops = [(0, here)]
+        for c in range(len(CYCLES)):
+            go, back = c * CYCLE + HIDE + 0.03 * i, c * CYCLE + BACK + 0.05 * i
+            stops += [(go, here), (go + GONE, away), (back, away), (back + RETURN, here)]
+        stops.append((T, here))
+        out.append(f"  .mz-{k} {{ animation: mz-{k} {T:.2f}s ease-in-out infinite; }}\n" + frames(f"mz-{k}", stops))
+    dots = [(0, "opacity: 0;")]
+    for c in range(len(CYCLES)):
+        s0 = c * CYCLE
+        dots += [(s0 + HIDE + GONE - .1, "opacity: 0;"), (s0 + HIDE + GONE + .1, "opacity: 1;"),
+                 (s0 + BACK, "opacity: 1;"), (s0 + BACK + .25, "opacity: 0;")]
+    dots.append((T, "opacity: 0;"))
+    out.append(f"  .docked {{ opacity: 0; animation: docked {T:.2f}s ease infinite; }}\n" + frames("docked", dots))
+    # "nothing to see here", only while the desktop is clean
+    out.append(f"  .clean {{ opacity: 0; animation: clean {T:.2f}s ease infinite; }}\n" + frames("clean", [
+        (0, "opacity: 0;")] + [st for c in range(len(CYCLES)) for st in (
+            (c * CYCLE + HIDE + GONE + .15, "opacity: 0;"), (c * CYCLE + HIDE + GONE + .45, "opacity: 1;"),
+            (c * CYCLE + BACK - .2, "opacity: 1;"), (c * CYCLE + BACK, "opacity: 0;"))] + [(T, "opacity: 0;")]))
+    return "\n".join(out)
+
+
+def spot_css():
+    """Lift and outline a window while the pointer is on it."""
+    out = []
+    for k in ORDER:
+        lift = [(0, "transform: translateY(0);")]
+        ring = [(0, f"stroke: {EDGE};")]
+        for key, a, b in visits():
+            if key != k:
+                continue
+            lift += [(a - .2, "transform: translateY(0);"), (a + .05, "transform: translateY(-6px);"),
+                     (b, "transform: translateY(-6px);"), (b + .2, "transform: translateY(0);")]
+            ring += [(a - .2, f"stroke: {EDGE};"), (a + .05, f"stroke: {AMBER}; stroke-opacity: 1;"),
+                     (b, f"stroke: {AMBER}; stroke-opacity: 1;"), (b + .2, f"stroke: {EDGE};")]
+        lift.append((T, "transform: translateY(0);"))
+        ring.append((T, f"stroke: {EDGE};"))
+        out.append(f"  .w-{k} {{ animation: pick-{k} {T:.2f}s ease infinite; }}\n" + frames(f"pick-{k}", lift))
+        out.append(f"  .frame-{k} {{ animation: lit-{k} {T:.2f}s ease infinite; }}\n" + frames(f"lit-{k}", ring))
     return "\n".join(out)
 
 
 def cursor_css():
-    """Visits each window on the tour; steps aside while everything is minimized."""
-    steps = [f"0% {{ transform: translate({CURSOR[0][0]}px, {CURSOR[0][1]}px); }}"]
-    for i, k in enumerate(ORDER):
-        t = SPOT[k]
-        steps.append(f"{pct(t)}, {pct(t + 2.9)} {{ transform: translate({CURSOR[i][0]}px, {CURSOR[i][1]}px); }}")
-    steps.append(f"100% {{ transform: translate({CURSOR[0][0]}px, {CURSOR[0][1]}px); }}")
-    return ("  .cursor { animation: roam %ss ease-in-out infinite; }\n  @keyframes roam {\n    %s }\n"
-            "  .aside { animation: aside %ss ease both; }\n"
-            "  @keyframes aside { 0%%, %s { opacity: 1; } %s, %s { opacity: 0; } %s, 100%% { opacity: 1; } }"
-            % (T, "\n    ".join(steps), ONCE, once(MINIMIZE), once(MINIMIZE + .3), once(RESTORE + GONE), once(RESTORE + GONE + .4)))
+    """Pokes at a few windows, then darts to the dock as everything minimizes, then back to work."""
+    at = lambda xy: f"transform: translate({xy[0]}px, {xy[1]}px);"
+    park = (DOCK_X + 96, DOCK_Y - 10)
+    first = CURSOR[CYCLES[0][0]]
+    stops = [(0, at(first))]
+    for c, keys in enumerate(CYCLES):
+        s0 = c * CYCLE
+        for j, k in enumerate(keys):
+            a = s0 + LEAD + VISIT * j
+            stops += [(a, at(CURSOR[k])), (a + VISIT - TRAVEL, at(CURSOR[k]))]
+        stops += [(s0 + HIDE + .12, at(park)), (s0 + BACK + RETURN, at(park))]
+    stops.append((T + LEAD - .01, at(first)))
+    stops.append((T, at(first)))
+    return f"  .cursor {{ animation: roam {T:.2f}s ease-in-out infinite; }}\n" + frames("roam", stops)
 
 
 def css():
@@ -352,22 +422,14 @@ def css():
   text {{ font-family: {MONO}; }}
   .in {{ animation: appear .6s ease-out both; }}
   @keyframes appear {{ from {{ opacity: 0; }} }}
-  .w {{ animation: pick {T}s ease infinite backwards; }}
-  @keyframes pick {{ 0% {{ transform: translateY(0); }} {pct(.36)} {{ transform: translateY(-6px); }} {pct(3.74)} {{ transform: translateY(-6px); }}
-                    {pct(4)}, 100% {{ transform: translateY(0); }} }}
-  .frame {{ animation: lit {T}s ease infinite backwards; }}
-  @keyframes lit {{ 0% {{ stroke: {EDGE}; }} {pct(.36)} {{ stroke: {AMBER}; stroke-opacity: 1; }} {pct(3.74)} {{ stroke: {AMBER}; stroke-opacity: 1; }}
-                   {pct(4)}, 100% {{ stroke: {EDGE}; }} }}
   .tab {{ fill: #161a20; stroke: {EDGE}; }}
-  .tab.lit {{ animation: tab {T}s ease infinite backwards; }}
-  @keyframes tab {{ 0% {{ fill: #161a20; stroke: {EDGE}; }} {pct(.24)} {{ fill: {AMBER}; stroke: {AMBER}; }} {pct(7.68)} {{ fill: {AMBER}; stroke: {AMBER}; }}
-                   {pct(8)}, 100% {{ fill: #161a20; stroke: {EDGE}; }} }}
+  .tab.lit {{ animation: tab {T_TABS}s ease infinite backwards; }}
+  @keyframes tab {{ 0% {{ fill: #161a20; stroke: {EDGE}; }} {pct(.24, T_TABS)} {{ fill: {AMBER}; stroke: {AMBER}; }} {pct(7.68, T_TABS)} {{ fill: {AMBER}; stroke: {AMBER}; }}
+                   {pct(8, T_TABS)}, 100% {{ fill: #161a20; stroke: {EDGE}; }} }}
 {cursor_css()}
+{spot_css()}
   .mz {{ transform-box: fill-box; transform-origin: 50% 100%; }}
 {away_css()}
-  .docked {{ opacity: 0; animation: docked {ONCE}s ease both; }}
-  @keyframes docked {{ 0%, {once(MINIMIZE + GONE - .2)} {{ opacity: 0; }} {once(MINIMIZE + GONE)}, {once(RESTORE)} {{ opacity: 1; }}
-                      {once(RESTORE + .3)}, 100% {{ opacity: 0; }} }}
   .steam {{ animation: rise 2.6s ease-in-out infinite; }}
   .steam.b {{ animation-delay: 1.3s; }}
   @keyframes rise {{ 0% {{ opacity: 0; transform: translateY(3px); }} 40% {{ opacity: 1; }} 100% {{ opacity: 0; transform: translateY(-4px); }} }}
@@ -375,9 +437,6 @@ def css():
   @keyframes blink {{ 50% {{ opacity: 0; }} }}
   .pulse {{ animation: pulse 1.8s ease-in-out infinite; }}
   @keyframes pulse {{ 50% {{ opacity: .3; }} }}
-  .ball {{ offset-rotate: 0deg; animation: roll 6s ease-in infinite; }}
-  @keyframes roll {{ 0% {{ offset-distance: 0%; opacity: 0; }} 6% {{ opacity: 1; }} 88% {{ opacity: 1; }}
-                    100% {{ offset-distance: 100%; opacity: 0; }} }}
   @media (prefers-reduced-motion: reduce) {{ * {{ animation: none !important; }} .cursor {{ display: none; }} }}
 </style>"""
 
@@ -386,9 +445,9 @@ def main():
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" '
          f'aria-label="Ayesha\'s messy desktop. VS Code with the Bouncer API open and a dev server running in the terminal. Goodreads open on her read shelf, five stars each: As Long As the Lemon Trees Grow by Zoulfa Katouh, war fiction set in Syria, Mornings in Jenin by Susan Abulhawa, historical fiction about Palestine from before the Nakba to the 2000s, and Poisoner in Chief by Stephen Kinzer, nonfiction about the CIA. '
          f'A recipe for lebu-cha: 1 cup water, 1 and a half spoons sugar or honey, 1 cardamom, a pinch of cinnamon, a handful of mint, some squeezed lime. '
-         f'A machine learning notebook with a loss curve. A log of nuclear accidents: Chernobyl, Fukushima, Kyshtym, Three Mile Island, Windscale, Goiania, Tokaimura. '
+         f'An evals notebook: PetniHunter scores 91.9 F with 0.1 percent false accepts on 2,367 test items; the Bouncer threat graph catches 92 percent of hidden malware, a blocklist 0 percent. A log of nuclear accidents: Chernobyl, Fukushima, Kyshtym, Three Mile Island, Windscale, Goiania, Tokaimura. '
          f'A to-do app: tonight, 4 of 6 done; sleep is not one of them. A row of browser tabs. '
-         f'A few seconds in, she notices you and minimizes everything into the dock, leaving a clean desktop, then opens it all again.">',
+         f'She pokes at a few windows, notices you, hastily minimizes everything into the dock, waits, then opens it all again, over and over.">',
          css(),
          f'<defs><filter id="sh" color-interpolation-filters="sRGB" x="-10%" y="-10%" width="120%" height="130%">'
          f'<feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".5"/></filter>'
@@ -404,10 +463,11 @@ def main():
          f'<text x="{W - 24}" y="20" font-size="11" fill="{MUTED}" text-anchor="end">it\'s 2:07 a.m.</text>',
          # a coffee ring, because of course
          f'<circle cx="842" cy="276" r="26" fill="none" stroke="{AMBER}" stroke-opacity=".10" stroke-width="3"/>',
+         f'<text class="clean" x="{W / 2}" y="{H / 2 - 20}" font-size="13" fill="{DIM}" text-anchor="middle">nothing to see here.</text>',
          dock(),
          coding(), reading(), cha(), ml(), nuclear(), decisions(), tabs(),
-         f'<g class="aside"><g class="cursor"><path d="M0 0 L0 15 L4 11.5 L7 18 L9.5 17 L6.5 10.5 L11.5 10.5 Z" fill="#ffffff" '
-         f'stroke="#000" stroke-width="1" stroke-linejoin="round"/></g></g>',
+         f'<g class="cursor"><path d="M0 0 L0 15 L4 11.5 L7 18 L9.5 17 L6.5 10.5 L11.5 10.5 Z" fill="#ffffff" '
+         f'stroke="#000" stroke-width="1" stroke-linejoin="round"/></g>',
          '</g>',
          f'<rect x=".5" y=".5" width="{W - 1}" height="{H - 1}" rx="14" fill="none" stroke="{EDGE}"/>',
          '</svg>']

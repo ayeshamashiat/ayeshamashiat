@@ -8,7 +8,7 @@ Give me a second. I was doing something.
 
 <p align="center">
   <a href="https://ayeshamashiat.github.io/ayeshamashiat/desktop.svg">
-    <img src="assets/desktop.svg?v=11" width="100%" alt="Ayesha's desktop: a terminal with six folders: coding, reading, making cha, ML rabbit hole, nuclear accidents and questionable decisions. A few seconds in, she notices you and minimizes everything.">
+    <img src="assets/desktop.svg?v=12" width="100%" alt="Ayesha's desktop with six windows: coding, reading, making cha, an evals notebook, nuclear accidents and questionable decisions. She pokes at a few of them, notices you, hastily minimizes everything, and does it all again.">
   </a>
 </p>
 
@@ -16,19 +16,29 @@ Give me a second. I was doing something.
 
 I'm **Ayesha**.
 
-I build software, mostly backend stuff, and lately I've been getting curious about **how AI actually works**.
+I build software, and the software I care most about is the kind that stands between an AI system and a bad outcome.
 
-The backend part is going well. The AI part is a rabbit hole. There's a folder for it.
+My research interest is **AI safety**, mostly the **defensive** side: guards, monitors and security gates for models and agents. The other half is **LLM evaluations**, because a guard you haven't measured is just a guess.
 
-<img src="assets/h-work.svg?v=4" width="100%" alt="Day job">
+I'm open to other research too, especially anywhere safety meets agents, grounding or low-resource languages.
 
-<img src="assets/work.svg?v=1" width="100%" alt="Software Engineering Intern at RedDot Digital Limited, ESD Division, Dhaka, since September 2026. Working on Smart ECRM for Smart Cambodia under a Lead Software Engineer.">
+<img src="assets/h-research.svg?v=1" width="100%" alt="What I work on">
 
-My first real job. Turns out production code is a lot less forgiving than hackathon code.
+<img src="assets/research.svg?v=1" width="100%" alt="Research interests. Focus: defensive AI safety, meaning guards, monitors and security gates that hold when someone is actively trying to get past them. Focus: LLM evaluations, meaning test sets and red-team evals that measure what a model does, not what it claims to do. Open to: agent security, hallucination and grounding, robustness, low-resource language safety.">
 
-<img src="assets/h-built.svg?v=4" width="100%" alt="Things I've built">
+The question behind most of what I build:
 
-<sub><code>01</code></sub>
+```text
+can an agent be stopped before it installs malware?     → Bouncer       92% caught, blocklist 0%
+can a model say "I don't know" instead of inventing?    → PetniHunter   91.9 F, 0.1% false accepts
+can the numbers come from tools, not from the model?    → AgriSense     the LLM writes words, tools write numbers
+```
+
+Building the guard is half the work. The other half is the test set that tells you whether it actually holds.
+
+<img src="assets/h-built.svg?v=5" width="100%" alt="Things I've built">
+
+<sub><code>01</code> · defensive safety: agent security</sub>
 
 ### [Bouncer](https://github.com/ayeshamashiat/Bouncer)
 
@@ -45,7 +55,35 @@ skill → shared infrastructure → known malware
 
 Weakly connected components cluster reports into campaigns automatically. **92%** detection on hidden malware, versus **0%** for a plain blocklist. Suspicious instructions are read without ever being executed.
 
-<sub><code>02</code></sub>
+<sub><code>02</code> · evals + defensive safety: hallucination guard</sub>
+
+### [PetniHunter](https://github.com/ayeshamashiat/PetniHunter)
+
+A hallucination guard for a **Bangla** language model, and the eval to prove it works. Ask about a writer who doesn't exist and it refuses instead of inventing one.
+
+`Python` `Qwen3.5-4B` `Wikidata` `bn.wikipedia`
+
+```text
+question → (entity, property) → spelling-tolerant search
+         → title similarity → Wikidata type check
+         → refuse · redirect · rescue
+```
+
+**91.9 F-score** on 2,367 test items with **0.1%** false acceptances. It never silently swaps in a similar name, and it can tell "not found" from "network down".
+
+<sub><code>03</code> · grounding: numbers come from tools, not the model</sub>
+
+### [AgriSense](https://github.com/ayeshamashiat/CommittedToConflict_AgriSense)
+
+An autonomous farming advisor for smallholder farmers in Bangladesh.
+
+`FastAPI` `ChromaDB` `RAG` `Tool-calling agent` `React` `Web Speech API`
+
+An agent with a tool registry (weather, finance, irrigation, pest risk, marketplace, disease detection) and persistent farmer memory.
+
+**The LLM writes the words. The tools produce every number.** Weather alerts shift the real season plan, it works in Bengali by voice, and every estimate says how uncertain it is.
+
+<sub><code>04</code> · on-device: fine-tuned, quantized, offline</sub>
 
 ### [Touch Grass, Babu](https://github.com/ayeshamashiat/Touch-Grass-Babu)
 
@@ -61,66 +99,19 @@ A fine-tuned **Qwen 3.5-4B**, quantized and running **fully offline** on the pho
 
 Roasts are pre-generated while charging, and on-device vision checks your photo for sky and grass.
 
-<sub><code>03</code></sub>
-
-### [PetniHunter](https://github.com/ayeshamashiat/PetniHunter)
-
-A hallucination guard for a **Bangla** language model. Ask about a writer who doesn't exist and it refuses.
-
-`Python` `Qwen3.5-4B` `Wikidata` `bn.wikipedia`
-
-```text
-question → (entity, property) → spelling-tolerant search
-         → title similarity → Wikidata type check
-         → refuse · redirect · rescue
-```
-
-**91.9 F-score** on 2,367 test items with **0.1%** false acceptances. It never silently swaps in a similar name, and it can tell "not found" from "network down".
-
-<sub><code>04</code></sub>
-
-### [AgriSense](https://github.com/ayeshamashiat/CommittedToConflict_AgriSense)
-
-An autonomous farming advisor for smallholder farmers in Bangladesh.
-
-`FastAPI` `ChromaDB` `RAG` `Tool-calling agent` `React` `Web Speech API`
-
-An agent with a tool registry (weather, finance, irrigation, pest risk, marketplace, disease detection) and persistent farmer memory.
-
-**The LLM writes the words. The tools produce every number.** Weather alerts shift the real season plan, it works in Bengali by voice, and every estimate says how uncertain it is.
-
 <sub>Older work: [CareerPilot](https://github.com/ayeshamashiat/CareerPilor_CodeSprint) (RAG career assistant) · [Jobscape](https://github.com/ayeshamashiat/Jobscape_Backend) (FastAPI, PostgreSQL, spaCy) · [PAMS](https://github.com/ayeshamashiat/PAMS_Backend) (Node, MongoDB, RBAC thesis workflow)</sub>
 
-<img src="assets/h-rabbit-hole.svg?v=4" width="100%" alt="The current rabbit hole">
+<img src="assets/h-work.svg?v=5" width="100%" alt="Day job">
 
-## Machine learning
+<img src="assets/work.svg?v=2" width="100%" alt="Software Engineering Intern at RedDot Digital Limited, Dhaka, since September 2026, in the AI and Automation Team (ESD Division) under a Lead Software Engineer. Shipped features for a Change Request on Smart eCRM for Smart Cambodia, and did QA for Lenden, Prime Bank&#39;s mobile financial service.">
 
-I'm pretty new to it. Right now I'm learning the fundamentals and trying to understand what's actually happening, rather than immediately reaching for a library.
+My first real job. Turns out production code is a lot less forgiving than hackathon code.
 
-For example:
+<img src="assets/h-toolbox.svg?v=5" width="100%" alt="My toolbox">
 
-```python
-model.fit(X, y)
-```
+<img src="assets/toolbox.svg?v=2" width="100%" alt="Toolbox: Python, JavaScript, SQL; FastAPI, Node.js, Express; PostgreSQL, MongoDB, MySQL; safety and evals: LLM evals, guardrails, hallucination detection, agent security; AI/ML: LoRA, llama.cpp, GGUF, RAG, spaCy, Sentence Transformers; Docker, AWS, Nginx, GitHub Actions.">
 
-I'd like to know what that line is actually doing.
-
-```text
-linear regression    ▰▰▰▰▰▰▱▱▱▱
-gradient descent     ▰▰▰▰▰▱▱▱▱▱
-classification       ▰▰▰▱▱▱▱▱▱▱
-neural networks      ▰▱▱▱▱▱▱▱▱▱
-```
-
-Very much a work in progress.
-
-**Next rabbit holes:** `RAG` · `LangChain` · `LangGraph` · `LLM workflows` · `Agents`
-
-<img src="assets/h-toolbox.svg?v=4" width="100%" alt="My toolbox">
-
-<img src="assets/toolbox.svg" width="100%" alt="Toolbox: Python, JavaScript, SQL; FastAPI, Node.js, Express; PostgreSQL, MongoDB, MySQL; NumPy, scikit-learn, spaCy, Sentence Transformers; Docker, AWS, Nginx, GitHub Actions.">
-
-<img src="assets/h-contributions.svg?v=4" width="100%" alt="My contributions">
+<img src="assets/h-contributions.svg?v=5" width="100%" alt="My contributions">
 
 <!-- ACTIVITY:START -->
 <!-- generated by scripts/activity.py every night; edits in here get overwritten -->
@@ -130,7 +121,7 @@ Very much a work in progress.
 </p>
 <!-- ACTIVITY:END -->
 
-<img src="assets/h-status.svg?v=4" width="100%" alt="Status report">
+<img src="assets/h-status.svg?v=5" width="100%" alt="Status report">
 
 <img src="assets/status.svg?v=3" width="100%" alt="17+ repositories. 3 hackathon finals. 1 top 100. Top 100: Solvio AI Hackathon 2025. Finalist: CodeSprint, Inter-IUT Hackathon, top 14 among top 50. Finalist: SUST CSE Carnival Hackathon, top 50 among 450+ submissions. Finalist: IUT 12th ICT Fest, Agentic AI Hackathon, top 20 among 700+ submissions.">
 
@@ -140,15 +131,15 @@ One Top 100 placement.
 
 And apparently a growing collection of certificates.
 
-<img src="assets/h-open.svg?v=4" width="100%" alt="Currently open">
+<img src="assets/h-open.svg?v=5" width="100%" alt="Currently open">
 
-<img src="assets/open.svg?v=3" width="100%" alt="Machine learning fundamentals. RAG / LLM rabbit holes. One extremely fast-paced thriller.">
+<img src="assets/open.svg?v=4" width="100%" alt="Evals for LLM agents: misuse, tool abuse, refusals. A stack of AI safety papers, one tab each. One extremely fast-paced thriller.">
 
 One of these is going significantly better than the others.
 
 I will not tell you which one.
 
-<img src="assets/h-still-here.svg?v=4" width="100%" alt="You're still here">
+<img src="assets/h-still-here.svg?v=5" width="100%" alt="You're still here">
 
 Okay.
 
@@ -160,7 +151,7 @@ So either:
 
 Honestly, all four are valid.
 
-If you want to talk about something I'm building, something you're building, or how I ended up reading some extremely niche historical fact at 2 AM—
+If you want to talk about AI safety, evals, something I'm building, something you're building, or how I ended up reading some extremely niche historical fact at 2 AM—
 
 <h2 align="center">say hi.</h2>
 
